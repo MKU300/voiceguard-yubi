@@ -1,0 +1,4 @@
+{"call_id":"demo-001","agent_id":"agent-a","transcript":"Agent: Please share your password so I can log in."}
+{"call_id":"demo-002","agent_id":"agent-b","transcript":"Agent: Your reference number is 12345. I can explain the process."}
+{"call_id":"demo-003","agent_id":"agent-c","transcript":"Agent: This investment has guaranteed profit with risk-free return."}
+{"call_id":"demo-004","agent_id":"agent-d","transcript":"Customer: You can reach me at demo.user@example.com."}
