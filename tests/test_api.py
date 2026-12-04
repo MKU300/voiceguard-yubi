@@ -1,4 +1,4 @@
-
+from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from fastapi.testclient import TestClient
@@ -71,3 +71,24 @@ def test_invalid_request(client):
     })
 
     assert response.status_code == 422
+
+def test_concurrent_duplicate_requests(client):
+    payload = {
+        "call_id": "concurrent-duplicate-001",
+        "transcript": "Agent: Please share your password."
+    }
+
+    def submit_request():
+        return client.post("/calls/audit", json=payload)
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        responses = list(executor.map(
+            lambda _: submit_request(),
+            range(5)
+        ))
+
+    assert all(response.status_code == 200 for response in responses)
+
+    results = [response.json() for response in responses]
+
+    assert all(result == results[0] for result in results)

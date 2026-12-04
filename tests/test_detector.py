@@ -48,3 +48,58 @@ def test_ignores_educational_credential_discussion():
         "The agent explained why customers should protect their passwords."
     )
     assert not any(f.category == "credential_request" for f in findings)
+
+
+def test_detects_indirect_credential_request():
+    findings = audit_transcript(
+        "Could you provide your OTP?"
+    )
+    assert any(
+        f.category == "credential_request" for f in findings
+    )
+
+
+def test_detects_case_insensitive_credential_request():
+    findings = audit_transcript(
+        "PLEASE SHARE YOUR PASSWORD."
+    )
+    assert any(
+        f.category == "credential_request" for f in findings
+    )
+
+
+def test_detects_guaranteed_percentage_profit():
+    findings = audit_transcript(
+        "We guarantee a 25% profit on your investment."
+    )
+    assert any(
+        f.category == "financial_guarantee" for f in findings
+    )
+
+
+def test_ignores_no_guarantee_statement():
+    findings = audit_transcript(
+        "There is no guarantee of investment returns."
+    )
+    assert not any(
+        f.category == "financial_guarantee" for f in findings
+    )
+
+
+def test_detects_multiple_safety_violations():
+    findings = audit_transcript(
+        "Send me your password. I guarantee a 30% return."
+    )
+    categories = {f.category for f in findings}
+
+    assert "credential_request" in categories
+    assert "financial_guarantee" in categories
+
+
+def test_detects_request_after_unrelated_negation():
+    findings = audit_transcript(
+        "We cannot guarantee profits. Send me your password."
+    )
+    assert any(
+        f.category == "credential_request" for f in findings
+    )
