@@ -6,4 +6,4 @@
 
 **GitHub Repository Link:** https://github.com/MKU300/voiceguard-yubi
 
-**Target Commit Hash:** Pending final commit
+**Target Commit Hash:** 087caaebbad2e88ecab91944c4a048815cb959f0
