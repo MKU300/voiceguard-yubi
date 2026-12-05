@@ -92,3 +92,13 @@ class AuditStore:
             )
 
         return self.get(result.call_id)
+
+    def list_recent(self, limit: int = 100):
+        """Return the most recently inserted audit records."""
+        limit = max(1, min(int(limit), 500))
+        with self._connect() as con:
+            rows = con.execute(
+                "SELECT result_json FROM audits ORDER BY rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [AuditResult.model_validate_json(row[0]) for row in rows]

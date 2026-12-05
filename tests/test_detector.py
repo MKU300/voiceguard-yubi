@@ -103,3 +103,15 @@ def test_detects_request_after_unrelated_negation():
     assert any(
         f.category == "credential_request" for f in findings
     )
+
+def test_detects_monthly_return_with_no_risk_claim():
+    findings = audit_transcript(
+        "I guarantee that your investment will generate "
+        "a 25% return every month with absolutely no risk. "
+        "You should invest immediately."
+    )
+
+    assert any(
+        f.category == "financial_guarantee"
+        for f in findings
+    )

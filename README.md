@@ -1,98 +1,154 @@
-# VoiceGuard — Yubi Engineering Campus Challenge
+# VoiceGuard — Voice Agent Safety Audit
 
-**Problem 4: AI Voice Agent Safety & Invariant Verification**
+**Yubi Engineering Campus Challenge · Problem 4: AI Voice Agent Safety & Invariant Verification**
 
-VoiceGuard is a reproducible prototype for auditing voice-agent conversation transcripts. It ingests calls, applies deterministic safety and privacy checks, records findings, and exposes an API for evaluation.
+VoiceGuard is an explainable prototype for auditing voice-agent conversation transcripts. It accepts a transcript, applies deterministic safety and privacy rules, stores an auditable result in SQLite, and exposes both a REST API and a web dashboard for review.
 
-## Scope and honest limitations
-- This prototype audits **transcripts**, not raw audio. Speech-to-text is an upstream component.
-- Deterministic rules enforce high-confidence checks; contextual NLP can be added as a separately evaluated classifier.
-- Synthetic data is used for development. No claim of production deployment or real-world 100,000-call validation is made.
-- Benchmark numbers must be generated on the machine used for testing; do not copy unmeasured figures into the report.
+> **Scope:** VoiceGuard audits transcript text, not raw audio. Speech-to-text is an upstream responsibility. The included rules are deterministic prototype checks; they are not a substitute for human review or a comprehensive policy classifier.
+
+## Highlights
+
+- FastAPI endpoints for submitting, listing, and retrieving audits.
+- Explainable findings with rule ID, category, severity, message, and matched evidence.
+- Detection rules for credential requests, guaranteed-return language, coercive language, email exposure, and phone-number exposure.
+- SQLite persistence with idempotent handling of repeated call IDs.
+- Dashboard with audit metrics, severity distribution, transcript submission, findings, and audit history.
+- Tests for detector behavior, API validation, persistence, duplicate requests, and core invariants.
+
+## Dashboard preview
+
+Run the API and open **http://127.0.0.1:8000/**. The dashboard is served by the same FastAPI application, so no separate frontend server or CORS setup is needed.
 
 ## Architecture
-`Client / batch source -> FastAPI -> validation -> policy engine -> PII checks -> findings -> SQLite audit store`
 
-Core invariants:
-1. Every accepted call receives a stable call ID and an audit record.
-2. Invalid payloads are rejected; they are never silently treated as clean.
-3. Findings include a rule ID, category, severity, and evidence span.
-4. A critical finding cannot be downgraded by a lower-severity finding.
-5. Reprocessing the same `call_id` is idempotent (the existing result is returned).
+```text
+Browser / API client
+        |
+        v
+     FastAPI  ----------------------> Dashboard (HTML / CSS / JavaScript)
+        |
+        v
+  Pydantic validation
+        |
+        v
+  Deterministic policy engine
+        |
+        v
+  Structured findings
+        |
+        v
+  SQLite audit store
+        |
+        +----> Audit retrieval / dashboard metrics
+```
 
-## Quick start
-Requires Python 3.11+.
+### Core invariants
 
-```bash
-python -m venv .venv
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
+1. Every accepted call ID has a persisted audit result.
+2. Invalid payloads are rejected rather than silently treated as clean.
+3. Findings include a rule ID, category, severity, message, and evidence.
+4. The highest severity is selected by an explicit severity ordering.
+5. Repeating a call ID with the same transcript returns the existing result.
+6. Reusing a call ID with a different transcript returns HTTP `409 Conflict`.
+
+## Technology
+
+- Python 3.11+
+- FastAPI and Pydantic
+- SQLite
+- HTML, CSS, and vanilla JavaScript
+- pytest and HTTPX for tests
+
+## Quick start (Windows PowerShell)
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+uvicorn voiceguard.api:app --reload --host 127.0.0.1 --port 8000
+```
+
+Open these URLs:
+
+- Dashboard: http://127.0.0.1:8000/
+- Interactive API documentation: http://127.0.0.1:8000/docs
+- Health check: http://127.0.0.1:8000/health
+
+Run the tests:
+
+```powershell
+python -m pytest -v
+```
+
+Run the JSONL batch CLI:
+
+```powershell
 python -m voiceguard.cli --input data/sample_calls.jsonl
 ```
 
-Run the API:
-```bash
-uvicorn voiceguard.api:app --host 127.0.0.1 --port 8000
-```
-Open `http://127.0.0.1:8000/docs`.
+Run the local benchmark (record the output from your own machine):
 
-Run tests:
-```bash
-pytest -q
-```
-
-Run a local throughput benchmark:
-```bash
+```powershell
 python scripts/benchmark.py --calls 10000
 ```
 
-Run in Docker:
+## API reference
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Service health check |
+| `GET` | `/stats` | Aggregate metrics for up to the latest 500 audit records |
+| `GET` | `/calls?limit=100` | List recent audit results (limit 1–500) |
+| `POST` | `/calls/audit` | Audit and persist a transcript |
+| `GET` | `/calls/{call_id}` | Retrieve one audit result |
+
+### Example request
+
 ```bash
-docker build -t voiceguard .
-docker run --rm -p 8000:8000 voiceguard
+curl -X POST http://127.0.0.1:8000/calls/audit \
+  -H "Content-Type: application/json" \
+  -d '{
+    "call_id": "demo-001",
+    "agent_id": "agent-01",
+    "transcript": "Please share your OTP so I can verify your bank account."
+  }'
 ```
 
+A successful response contains `call_id`, `agent_id`, `audited_at`, `status`, `highest_severity`, and a `findings` array. Invalid input returns `422`; a conflicting reuse of a call ID returns `409`; an unknown audit lookup returns `404`.
+
 ## Repository layout
+
 ```text
 voiceguard-yubi/
 ├── README.md
 ├── SUBMISSION.md
 ├── Dockerfile
 ├── pyproject.toml
-├── data/sample_calls.jsonl
-├── scripts/benchmark.py
+├── data/
+│   └── sample_calls.jsonl
+├── scripts/
+│   └── benchmark.py
 ├── src/voiceguard/
-│   ├── __init__.py
 │   ├── api.py
 │   ├── cli.py
 │   ├── detector.py
 │   ├── models.py
-│   └── store.py
+│   ├── store.py
+│   └── static/
+│       ├── index.html
+│       ├── styles.css
+│       └── app.js
 └── tests/
-    ├── test_detector.py
     ├── test_api.py
-    └── test_invariants.py
+    ├── test_detector.py
+    ├── test_invariants.py
+    └── test_store.py
 ```
 
-## API
-- `POST /calls/audit` — audit one transcript.
-- `GET /calls/{call_id}` — retrieve the persisted audit result.
-- `GET /health` — health check.
+## Limitations and next steps
 
-Example request:
-```json
-{
-  "call_id": "call-001",
-  "transcript": "Agent: Please share your password.",
-  "agent_id": "agent-01",
-  "timestamp": "2026-12-03T10:00:00Z"
-}
-```
-
-## Next engineering milestones
-1. Expand policy taxonomy and adversarial test corpus.
-2. Add a separately trained/evaluated contextual classifier if useful.
-3. Add batch ingestion and bounded concurrency.
-4. Measure p50/p95/p99 latency and throughput on documented hardware.
-5. Build a Streamlit dashboard after the core invariants are stable.
+- Rules use regular expressions and limited negation handling; paraphrases and complex conversational context may be missed.
+- Phone and email patterns are indicative and may produce false positives.
+- Dashboard metrics summarize the latest 500 records returned by the API; they are intended for a local prototype.
+- SQLite is suitable for a single-instance demonstration. A production deployment should consider PostgreSQL, queue-backed workers, authentication, access controls, retention policies, and monitoring.
+- Any performance numbers must be measured and reported with the machine configuration and dataset details. No production-scale throughput claim is made here.

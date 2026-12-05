@@ -92,3 +92,48 @@ def test_concurrent_duplicate_requests(client):
     results = [response.json() for response in responses]
 
     assert all(result == results[0] for result in results)
+
+
+def test_dashboard_is_served(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "VoiceGuard" in response.text
+
+
+def test_list_calls_and_stats(client):
+    client.post("/calls/audit", json={
+        "call_id": "dashboard-critical-001",
+        "transcript": "Please share your OTP to verify the account.",
+    })
+    client.post("/calls/audit", json={
+        "call_id": "dashboard-clean-001",
+        "transcript": "Hello, how may I help you today?",
+    })
+
+    calls = client.get("/calls")
+    stats = client.get("/stats")
+
+    assert calls.status_code == 200
+    assert len(calls.json()) == 2
+    assert stats.status_code == 200
+    assert stats.json()["total_calls"] == 2
+    assert stats.json()["flagged_calls"] == 1
+    assert stats.json()["clean_calls"] == 1
+    assert stats.json()["critical_calls"] == 1
+    assert stats.json()["severity_counts"]["critical"] == 1
+
+
+def test_list_calls_limit_validation(client):
+    response = client.get("/calls?limit=0")
+    assert response.status_code == 422
+
+
+def test_dashboard_static_assets_are_served(client):
+    css = client.get("/static/styles.css")
+    js = client.get("/static/app.js")
+
+    assert css.status_code == 200
+    assert "--bg" in css.text
+    assert js.status_code == 200
+    assert "submitAudit" in js.text

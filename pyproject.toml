@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voiceguard-yubi"
-version = "0.1.0"
+version = "0.2.0"
 description = "Transcript safety auditing prototype for Yubi Engineering Campus Challenge"
 requires-python = ">=3.11"
 dependencies = [
@@ -25,3 +25,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+voiceguard = ["static/*.html", "static/*.css", "static/*.js"]
